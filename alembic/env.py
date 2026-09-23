@@ -1,4 +1,5 @@
 import asyncio
+from app.models.user import User
 from logging.config import fileConfig
 from app.core.database import Base
 from app.core.config import settings
