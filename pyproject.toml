@@ -2,3 +2,6 @@
 line-length = 120
 extend-exclude = ["alembic/versions"]
 lint.ignore = ["B008"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"

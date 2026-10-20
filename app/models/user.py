@@ -1,4 +1,4 @@
-fimport uuid
+import uuid
 from datetime import UTC, date, datetime
 
 from sqlalchemy import Boolean, Date, DateTime, String

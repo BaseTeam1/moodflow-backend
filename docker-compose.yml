@@ -1,5 +1,5 @@
 services:
-  postgres:
+  postgres-db:
     image: postgres:16-alpine
     container_name: moodflow_postgres
     restart: always
@@ -11,6 +11,25 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d moodflow_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  fastapi-backend:
+    build: .
+    container_name: moodflow_backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Inside the compose network the DB is reachable by service name, not localhost.
+      DATABASE_URL: postgresql+asyncpg://postgres:postgrespassword@postgres-db:5432/moodflow_db
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres-db:
+        condition: service_healthy
 
   pgweb:
     image: sosedoff/pgweb
@@ -19,9 +38,10 @@ services:
     ports:
       - "8081:8081"
     environment:
-      - DATABASE_URL=postgres://postgres:postgrespassword@postgres:5432/moodflow_db?sslmode=disable
+      - DATABASE_URL=postgres://postgres:postgrespassword@postgres-db:5432/moodflow_db?sslmode=disable
     depends_on:
-      - postgres
+      postgres-db:
+        condition: service_healthy
 
 volumes:
   postgres_data:

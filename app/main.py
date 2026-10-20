@@ -6,8 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.auth import router as auth_router
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.errors import register_error_handlers
+from app.schemas.common import ERROR_RESPONSES
 
 app = FastAPI(title="MoodFlow API", version="0.0.1")
+register_error_handlers(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
@@ -15,7 +18,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.include_router(auth_router, prefix="/api/v1")
+app.include_router(auth_router, prefix="/api/v1", responses=ERROR_RESPONSES)
 @app.get("/health", tags = ["Health"])
 async def health_check(response: Response, db: AsyncSession = Depends(get_db)):
     try:

@@ -5,10 +5,10 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+import app.models  # noqa: F401  (registers every model in Base.metadata; add new models to app/models/__init__.py)
 from alembic import context
 from app.core.config import settings
 from app.core.database import Base
-from app.models.user import User  # noqa: F401  (registers the table in Base.metadata)
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
