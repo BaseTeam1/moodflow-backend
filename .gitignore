@@ -223,3 +223,11 @@ __marimo__/
 .venv/
 venv/
 ENV/
+
+# Claude Code
+CLAUDE.md
+.idea/
+
+#roadmap
+ROADMAP.md
+
