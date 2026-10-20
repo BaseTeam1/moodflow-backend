@@ -4,6 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.auth import router as auth_router
+from app.api.v1.tags import router as tags_router
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.errors import register_error_handlers
@@ -19,6 +20,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(auth_router, prefix="/api/v1", responses=ERROR_RESPONSES)
+app.include_router(tags_router, prefix="/api/v1", responses=ERROR_RESPONSES)
 @app.get("/health", tags = ["Health"])
 async def health_check(response: Response, db: AsyncSession = Depends(get_db)):
     try:
