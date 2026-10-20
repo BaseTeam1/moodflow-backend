@@ -4,17 +4,28 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
+def _empty_to_none(v):
+    """Swagger UI sends "" for a cleared optional field; treat it as not provided."""
+    if isinstance(v, str) and not v.strip():
+        return None
+    return v
+
+
+def is_under_14(birth_date: date | None) -> bool:
+    if not birth_date:
+        return False
+    today = date.today()
+    age = today.year - birth_date.year - ((today.month, today.day) < (birth_date.month, birth_date.day))
+    return age < 14
+
+
 def validate_parental_consent(
     birth_date: date | None,
     parent_email: str | None,
     parent_consent_confirmed: bool | None,
 ) -> None:
     """Raise ValueError if a user under 14 lacks parental email or consent."""
-    if not birth_date:
-        return
-    today = date.today()
-    age = today.year - birth_date.year - ((today.month, today.day) < (birth_date.month, birth_date.day))
-    if age < 14:
+    if is_under_14(birth_date):
         if not parent_email:
             raise ValueError("For under-14 users, parental email is required.")
         if not parent_consent_confirmed:
@@ -25,9 +36,14 @@ class UserRegisterRequest(BaseModel):
     first_name: str | None = Field(default=None, max_length=100)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128, description="Password must be between 8 and 128 characters long.")
-    birth_date: date | None = None
+    birth_date: date
     parent_consent_confirmed: bool | None = False
     parent_email: EmailStr | None = None
+
+    @field_validator("parent_email", "first_name", mode="before")
+    @classmethod
+    def blank_to_none(cls, v):
+        return _empty_to_none(v)
 
     @field_validator("email", "parent_email")
     @classmethod
@@ -36,13 +52,16 @@ class UserRegisterRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_age_and_parental_consent(self):
-       validate_parental_consent(self.birth_date, self.parent_email, self.parent_consent_confirmed)
-       return self
+        validate_parental_consent(self.birth_date, self.parent_email, self.parent_consent_confirmed)
+        if not is_under_14(self.birth_date):
+            self.parent_consent_confirmed = False
+        return self
+
 
 class UserResponse(BaseModel):
     id: uuid.UUID
     first_name: str | None
-    birth_date: date | None
+    birth_date: date
     parent_consent_confirmed: bool
     parent_email: EmailStr | None
     email: EmailStr
@@ -52,17 +71,31 @@ class UserResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-class UserUpdateRequest(BaseModel):
-   first_name: str | None = None
-   birth_date: date | None = None
-   parent_consent_confirmed: bool | None = None
-   parent_email: EmailStr | None = None
 
-   @field_validator("parent_email")
-   @classmethod
-   def lowercase_email(cls, v):
-       return v.lower() if v else v
+class UserUpdateRequest(BaseModel):
+    first_name: str | None = None
+    birth_date: date | None = None
+    parent_consent_confirmed: bool | None = None
+    parent_email: EmailStr | None = None
+
+    @field_validator("parent_email", "first_name", mode="before")
+    @classmethod
+    def blank_to_none(cls, v):
+        return _empty_to_none(v)
+
+    @field_validator("birth_date")
+    @classmethod
+    def birth_date_not_null(cls, v):
+        if v is None:
+            raise ValueError("birth_date cannot be removed.")
+        return v
+
+    @field_validator("parent_email")
+    @classmethod
+    def lowercase_email(cls, v):
+        return v.lower() if v else v
+
 
 class TokenResponse(BaseModel):
-                access_token: str
-                token_type: str = "bearer"
+    access_token: str
+    token_type: str = "bearer"

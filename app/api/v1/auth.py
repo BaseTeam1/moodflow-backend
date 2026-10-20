@@ -15,6 +15,7 @@ from app.schemas.auth import (
     UserRegisterRequest,
     UserResponse,
     UserUpdateRequest,
+    is_under_14,
     validate_parental_consent,
 )
 
@@ -102,12 +103,14 @@ async def update_profile(
         "birth_date": current_user.birth_date,
         "parent_email": current_user.parent_email,
         "parent_consent_confirmed": current_user.parent_consent_confirmed,
-        **update_data,
     }
+    merged.update({k: v for k, v in update_data.items() if k in merged})
     try:
         validate_parental_consent(**merged)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(e))
+    if not is_under_14(merged["birth_date"]):
+        update_data["parent_consent_confirmed"] = False
     for field, value in update_data.items():
         setattr(current_user, field, value)
     current_user.updated_at = datetime.now(UTC)

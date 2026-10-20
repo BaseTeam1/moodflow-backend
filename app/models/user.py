@@ -1,4 +1,4 @@
-import uuid
+fimport uuid
 from datetime import UTC, date, datetime
 
 from sqlalchemy import Boolean, Date, DateTime, String
@@ -14,7 +14,7 @@ class User(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     first_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
-    birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    birth_date: Mapped[date] = mapped_column(Date, nullable=False)
     parent_consent_confirmed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     parent_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
