@@ -35,7 +35,11 @@ def validate_parental_consent(
 class UserRegisterRequest(BaseModel):
     first_name: str | None = Field(default=None, max_length=100)
     email: EmailStr
-    password: str = Field(min_length=8, max_length=128, description="Password must be between 8 and 128 characters long.")
+    password: str = Field(
+        min_length=8,
+        max_length=128,
+        description="8-128 characters, at least one letter and one digit.",
+    )
     birth_date: date
     parent_consent_confirmed: bool | None = False
     parent_email: EmailStr | None = None
@@ -49,6 +53,13 @@ class UserRegisterRequest(BaseModel):
     @classmethod
     def lowercase_email(cls, v):
         return v.lower() if v else v
+
+    @field_validator("password")
+    @classmethod
+    def password_has_letter_and_digit(cls, v: str) -> str:
+        if not any(c.isalpha() for c in v) or not any(c.isdigit() for c in v):
+            raise ValueError("Password must contain at least one letter and one digit.")
+        return v
 
     @model_validator(mode="after")
     def validate_age_and_parental_consent(self):
