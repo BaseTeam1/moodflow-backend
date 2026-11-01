@@ -32,4 +32,13 @@ ruff check .
 pytest
 ```
 
+Tests need a separate PostgreSQL database whose name ends with `_test` (the suite empties the `users` table before every test and refuses to run against any other database):
+
+```
+docker compose exec postgres-db createdb -U <POSTGRES_USER> moodflow_test
+set DATABASE_URL=postgresql+asyncpg://<user>:<password>@localhost:5432/moodflow_test
+alembic upgrade head
+pytest
+```
+
 CI (`.github/workflows/ci.yml`) runs lint, migrations, `alembic check` and `pytest` on every push/PR to `main`.
