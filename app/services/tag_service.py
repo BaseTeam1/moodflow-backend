@@ -16,6 +16,10 @@ def _visible_to(user: User):
     return or_(Tag.user_id.is_(None), Tag.user_id == user.id)
 
 
+def _tag_not_found() -> AppError:
+    return AppError("Tag not found", status_code=status.HTTP_404_NOT_FOUND, code="tag_not_found")
+
+
 def _name_taken() -> AppError:
     return AppError("A tag with this name already exists", status_code=status.HTTP_409_CONFLICT, code="tag_name_taken")
 
@@ -42,10 +46,20 @@ async def _get_own_tag(db: AsyncSession, user: User, tag_id: uuid.UUID) -> Tag:
     tag = await db.scalar(select(Tag).where(Tag.id == tag_id, _visible_to(user)))
     # Other users' tags are reported as missing so their existence isn't revealed.
     if tag is None:
-        raise AppError("Tag not found", status_code=status.HTTP_404_NOT_FOUND, code="tag_not_found")
+        raise _tag_not_found()
     if tag.is_system:
         raise AppError("System tags cannot be modified", status_code=status.HTTP_403_FORBIDDEN, code="system_tag_readonly")
     return tag
+
+
+async def get_visible_tags(db: AsyncSession, user: User, tag_ids: list[uuid.UUID]) -> list[Tag]:
+    """Load tags the user may attach to their data; any other id (`tag_ids` must be unique) gives 404."""
+    if not tag_ids:
+        return []
+    tags = list(await db.scalars(select(Tag).where(Tag.id.in_(tag_ids), _visible_to(user))))
+    if len(tags) != len(tag_ids):
+        raise _tag_not_found()
+    return tags
 
 
 async def list_tags(db: AsyncSession, user: User) -> list[Tag]:
