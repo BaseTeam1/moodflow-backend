@@ -130,12 +130,30 @@ async def test_consent_flag_is_ignored_for_users_14_and_over(client):
     assert resp.json()["parent_consent_confirmed"] is False
 
 
-async def test_profile_update_cannot_bypass_age_rule(client):
+@pytest.mark.parametrize("value", [years_ago(10).isoformat(), years_ago(30).isoformat(), None])
+async def test_birth_date_is_read_only(client, value):
     headers = await auth_headers(client)
+    before = (await client.get(f"{API}/auth/me", headers=headers)).json()["birth_date"]
 
-    resp = await client.patch(f"{API}/auth/me", json={"birth_date": years_ago(10).isoformat()}, headers=headers)
+    resp = await client.patch(f"{API}/auth/me", json={"birth_date": value}, headers=headers)
 
     assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "birth_date_readonly"
+    assert (await client.get(f"{API}/auth/me", headers=headers)).json()["birth_date"] == before
+
+
+async def test_under_14_cannot_unlock_by_changing_birth_date(client):
+    headers = await auth_headers(
+        client,
+        birth_date=years_ago(10).isoformat(),
+        parent_email="parent@example.com",
+        parent_consent_confirmed=True,
+    )
+
+    resp = await client.patch(f"{API}/auth/me", json={"birth_date": years_ago(20).isoformat()}, headers=headers)
+
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "birth_date_readonly"
 
 
 # --- US-02: login ---------------------------------------------------------------------

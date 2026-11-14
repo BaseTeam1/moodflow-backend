@@ -89,7 +89,10 @@ class UserResponse(BaseModel):
 
 class UserUpdateRequest(BaseModel):
     first_name: str | None = None
-    birth_date: date | None = None
+    # Read-only after registration (decision 14.11.2026): the under-14 rules
+    # (BR8, companion access) depend on it. Kept in the schema only so a client
+    # that still sends it gets a clear 422 `birth_date_readonly`.
+    birth_date: date | None = Field(default=None, description="Read-only: any value gives 422 birth_date_readonly.")
     parent_consent_confirmed: bool | None = None
     parent_email: EmailStr | None = None
 
@@ -97,13 +100,6 @@ class UserUpdateRequest(BaseModel):
     @classmethod
     def blank_to_none(cls, v):
         return _empty_to_none(v)
-
-    @field_validator("birth_date")
-    @classmethod
-    def birth_date_not_null(cls, v):
-        if v is None:
-            raise ValueError("birth_date cannot be removed.")
-        return v
 
     @field_validator("parent_email")
     @classmethod
