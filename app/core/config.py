@@ -2,7 +2,7 @@ import base64
 import binascii
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -24,6 +24,14 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_STARTTLS: bool = True
     EMAIL_FROM: str = "MoodFlow <no-reply@moodflow.app>"
+    # AI companion model service (companion-service/, docs/companion-api.md). Empty URL: the companion
+    # endpoints that need the model answer 503 companion_unavailable.
+    COMPANION_URL: str = ""
+    COMPANION_API_KEY: str = ""
+    COMPANION_TIMEOUT_SECONDS: float = 20.0
+    # User messages per UTC day (crisis messages are never blocked) and messages sent to the model per call.
+    COMPANION_DAILY_LIMIT: int = 50
+    COMPANION_HISTORY_LIMIT: int = Field(default=20, ge=1, le=20)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

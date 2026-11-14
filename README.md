@@ -22,7 +22,9 @@ Docs: http://localhost:8000/docs · pgweb: http://localhost:8081
 docker compose up -d --build
 ```
 
-Starts `postgres-db`, `fastapi-backend` (applies migrations on start, serves on :8000) and `pgweb`.
+Starts `postgres-db`, `fastapi-backend` (applies migrations on start, serves on :8000), `companion-ml`
+(AI companion model service on 127.0.0.1:8100, needs `COMPANION_API_KEY` in `.env`, see
+[`companion-service/README.md`](companion-service/README.md)) and `pgweb`.
 Stop the backend container before running `uvicorn` locally, both use port 8000.
 
 ## Lint and tests

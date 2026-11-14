@@ -25,11 +25,23 @@ services:
     environment:
       # Inside the compose network the DB is reachable by service name, not localhost.
       DATABASE_URL: postgresql+asyncpg://postgres:postgrespassword@postgres-db:5432/moodflow_db
+      COMPANION_URL: http://companion-ml:8100
     ports:
       - "8000:8000"
     depends_on:
       postgres-db:
         condition: service_healthy
+
+  companion-ml:
+    # AI companion model service (docs/companion-api.md). Internal only: the app reaches it through the backend.
+    build: ./companion-service
+    container_name: moodflow_companion
+    restart: unless-stopped
+    environment:
+      COMPANION_API_KEY: ${COMPANION_API_KEY:-}
+      COMPANION_ENGINE: ${COMPANION_ENGINE:-stub}
+    ports:
+      - "127.0.0.1:8100:8100"
 
   pgweb:
     image: sosedoff/pgweb

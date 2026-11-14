@@ -69,6 +69,12 @@ async def login(db: AsyncSession, email: str, password: str) -> str:
 
 
 async def update_profile(db: AsyncSession, user: User, payload: UserUpdateRequest) -> User:
+    if "birth_date" in payload.model_fields_set:
+        raise AppError(
+            "Birth date cannot be changed after registration.",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="birth_date_readonly",
+        )
     update_data = payload.model_dump(exclude_unset=True)
     # The age rule is checked against the profile as it will be after the update.
     merged = {
