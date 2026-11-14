@@ -46,6 +46,10 @@ jobs:
       - name: Lint
         run: ruff check .
 
+      - name: Companion service tests
+        working-directory: companion-service
+        run: pytest
+
       - name: Apply migrations
         run: alembic upgrade head
 

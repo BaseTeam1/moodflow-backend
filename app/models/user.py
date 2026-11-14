@@ -21,6 +21,12 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     # Goes into the JWT as "ver"; bumping it (on password reset) revokes every token issued before.
     token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    # AI companion: explicit consent to send chat text to the model (NULL = not given or withdrawn).
+    ai_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Daily message counter (UTC day). Kept on the user, not counted from ai_messages, so deleting a chat
+    # doesn't reset the limit.
+    ai_usage_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    ai_usage_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),
