@@ -49,6 +49,19 @@ async def clean_db():
 
 
 @pytest.fixture
+def outbox(monkeypatch) -> list[dict]:
+    """Turns mail on and records every message instead of sending it."""
+    sent: list[dict] = []
+
+    async def fake_send(to: str, subject: str, body: str) -> None:
+        sent.append({"to": to, "subject": subject, "body": body})
+
+    monkeypatch.setattr(settings, "EMAIL_BACKEND", "smtp")
+    monkeypatch.setattr("app.core.email.send_email", fake_send)
+    return sent
+
+
+@pytest.fixture
 async def client():
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c

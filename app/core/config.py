@@ -1,5 +1,6 @@
 import base64
 import binascii
+from typing import Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -13,6 +14,16 @@ class Settings(BaseSettings):
     CORS_ORIGINS: list[str] = []
     # base64-encoded 32-byte key for AES-256-GCM (see app/core/crypto.py)
     ENCRYPTION_KEY: str
+    # Outgoing mail (password reset and email change codes, see app/core/email.py).
+    # "disabled": the endpoints that send mail answer 503; "console": the message is logged (local dev only,
+    # it contains the code); "smtp": sent through the server below.
+    EMAIL_BACKEND: Literal["disabled", "console", "smtp"] = "disabled"
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_STARTTLS: bool = True
+    EMAIL_FROM: str = "MoodFlow <no-reply@moodflow.app>"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

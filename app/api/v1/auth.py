@@ -5,7 +5,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import get_current_user
 from app.core.database import get_db
 from app.models.user import User
-from app.schemas.auth import TokenResponse, UserRegisterRequest, UserResponse, UserUpdateRequest
+from app.schemas.auth import (
+    EmailChangeConfirm,
+    EmailChangeRequest,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    TokenResponse,
+    UserRegisterRequest,
+    UserResponse,
+    UserUpdateRequest,
+)
 from app.services import auth_service
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -66,3 +75,47 @@ async def deactivate_account(
     db: AsyncSession = Depends(get_db)
 ):
     await auth_service.deactivate_user(db, current_user)
+
+
+@router.post(
+    "/password-reset/request",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Email a 6-digit password reset code (same answer whether or not the email is registered)"
+)
+async def request_password_reset(payload: PasswordResetRequest, db: AsyncSession = Depends(get_db)):
+    await auth_service.request_password_reset(db, payload)
+
+
+@router.post(
+    "/password-reset/confirm",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Set a new password with the emailed code"
+)
+async def confirm_password_reset(payload: PasswordResetConfirm, db: AsyncSession = Depends(get_db)):
+    await auth_service.confirm_password_reset(db, payload)
+
+
+@router.post(
+    "/me/email-change",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Start an email change: checks the password and emails a code to the new address"
+)
+async def request_email_change(
+    payload: EmailChangeRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    await auth_service.request_email_change(db, current_user, payload)
+
+
+@router.post(
+    "/me/email-change/confirm",
+    response_model=UserResponse,
+    summary="Finish an email change with the code sent to the new address"
+)
+async def confirm_email_change(
+    payload: EmailChangeConfirm,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    return await auth_service.confirm_email_change(db, current_user, payload)
