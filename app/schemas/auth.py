@@ -32,14 +32,20 @@ def validate_parental_consent(
             raise ValueError("For under-14 users, parental consent must be confirmed.")
 
 
+def validate_new_password(v: str) -> str:
+    if not any(c.isalpha() for c in v) or not any(c.isdigit() for c in v):
+        raise ValueError("Password must contain at least one letter and one digit.")
+    return v
+
+
+NEW_PASSWORD_FIELD = Field(min_length=8, max_length=128, description="8-128 characters, at least one letter and one digit.")
+CODE_FIELD = Field(pattern=r"^\d{6}$", description="6-digit code from the email.")
+
+
 class UserRegisterRequest(BaseModel):
     first_name: str | None = Field(default=None, max_length=100)
     email: EmailStr
-    password: str = Field(
-        min_length=8,
-        max_length=128,
-        description="8-128 characters, at least one letter and one digit.",
-    )
+    password: str = NEW_PASSWORD_FIELD
     birth_date: date
     parent_consent_confirmed: bool | None = False
     parent_email: EmailStr | None = None
@@ -57,9 +63,7 @@ class UserRegisterRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def password_has_letter_and_digit(cls, v: str) -> str:
-        if not any(c.isalpha() for c in v) or not any(c.isdigit() for c in v):
-            raise ValueError("Password must contain at least one letter and one digit.")
-        return v
+        return validate_new_password(v)
 
     @model_validator(mode="after")
     def validate_age_and_parental_consent(self):
@@ -110,3 +114,43 @@ class UserUpdateRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def lowercase_email(cls, v):
+        return v.lower()
+
+
+class PasswordResetConfirm(BaseModel):
+    email: EmailStr
+    code: str = CODE_FIELD
+    new_password: str = NEW_PASSWORD_FIELD
+
+    @field_validator("email")
+    @classmethod
+    def lowercase_email(cls, v):
+        return v.lower()
+
+    @field_validator("new_password")
+    @classmethod
+    def password_has_letter_and_digit(cls, v: str) -> str:
+        return validate_new_password(v)
+
+
+class EmailChangeRequest(BaseModel):
+    new_email: EmailStr
+    # Re-entering the password stops someone with an unlocked phone from taking over the account.
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("new_email")
+    @classmethod
+    def lowercase_email(cls, v):
+        return v.lower()
+
+
+class EmailChangeConfirm(BaseModel):
+    code: str = CODE_FIELD

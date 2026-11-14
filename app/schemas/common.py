@@ -30,4 +30,6 @@ ERROR_RESPONSES = {
     404: {"model": ErrorResponse, "description": "Not found"},
     409: {"model": ErrorResponse, "description": "Conflict"},
     422: {"model": ErrorResponse, "description": "Validation error"},
+    429: {"model": ErrorResponse, "description": "Too many requests"},
+    503: {"model": ErrorResponse, "description": "Service unavailable"},
 }

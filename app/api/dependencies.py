@@ -23,12 +23,13 @@ async def get_current_user(token: str = Depends(oath2_scheme), db: AsyncSession 
         if user_id_str is None:
             raise credentials_exception
         user_id = uuid.UUID(user_id_str)
-    except (jwt.PyJWTError, ValueError):
+        token_version = int(payload.get("ver", 0))
+    except (jwt.PyJWTError, ValueError, TypeError):
         raise credentials_exception
 
     stmt = select(User).where(User.id == user_id)
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or user.token_version != token_version:
         raise credentials_exception
     return user

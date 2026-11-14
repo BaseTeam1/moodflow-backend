@@ -61,7 +61,7 @@ def _log_crisis(entry: MoodEntry) -> None:
     logger.warning("Crisis check triggered for mood entry %s", entry.id)
 
 
-async def _get_own_entry(db: AsyncSession, user: User, entry_id: uuid.UUID) -> MoodEntry:
+async def get_own_entry(db: AsyncSession, user: User, entry_id: uuid.UUID) -> MoodEntry:
     entry = await db.scalar(select(MoodEntry).where(MoodEntry.id == entry_id, MoodEntry.user_id == user.id))
     # Other users' entries are reported as missing so their existence isn't revealed.
     if entry is None:
@@ -120,7 +120,7 @@ async def list_entries(
 
 
 async def get_entry(db: AsyncSession, user: User, entry_id: uuid.UUID) -> MoodEntryResponse:
-    return _to_response(await _get_own_entry(db, user, entry_id), user)
+    return _to_response(await get_own_entry(db, user, entry_id), user)
 
 
 async def update_entry(
@@ -129,7 +129,7 @@ async def update_entry(
     entry_id: uuid.UUID,
     payload: MoodEntryUpdateRequest,
 ) -> MoodEntryResponse:
-    entry = await _get_own_entry(db, user, entry_id)
+    entry = await get_own_entry(db, user, entry_id)
     now = datetime.now(UTC)
     # BR7: older entries are only extended with comments.
     if now >= _editable_until(entry):
@@ -153,6 +153,6 @@ async def update_entry(
 
 
 async def delete_entry(db: AsyncSession, user: User, entry_id: uuid.UUID) -> None:
-    entry = await _get_own_entry(db, user, entry_id)
+    entry = await get_own_entry(db, user, entry_id)
     await db.delete(entry)
     await db.commit()
