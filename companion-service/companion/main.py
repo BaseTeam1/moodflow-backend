@@ -5,6 +5,8 @@ Stateless. Never log message text: only request ids, timings and errors.
 import hmac
 import logging
 import time
+from contextlib import asynccontextmanager
+from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
@@ -12,7 +14,13 @@ from fastapi.responses import JSONResponse
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from companion.engine import Engine, EngineUnavailable, build_engine
+from companion.engine import (
+    DEFAULT_ANYMODEL_BASE_URL,
+    DEFAULT_ANYMODEL_MODEL,
+    Engine,
+    EngineUnavailable,
+    build_engine,
+)
 from companion.schemas import ReplyRequest, ReplyResponse
 
 logger = logging.getLogger("companion")
@@ -21,6 +29,11 @@ logger = logging.getLogger("companion")
 class Settings(BaseSettings):
     COMPANION_API_KEY: str = Field(min_length=16)
     COMPANION_ENGINE: str = "stub"
+    ANYMODEL_API_KEY: str = ""
+    ANYMODEL_BASE_URL: str = DEFAULT_ANYMODEL_BASE_URL
+    ANYMODEL_MODEL: str = DEFAULT_ANYMODEL_MODEL
+    ANYMODEL_TIMEOUT_SECONDS: float = Field(default=18.0, gt=0)
+    ANYMODEL_REASONING_EFFORT: Literal["none", "low", "medium", "high"] = "none"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -36,8 +49,25 @@ def _error(status_code: int, code: str, message: str) -> JSONResponse:
 
 def create_app(settings: Settings | None = None, engine: Engine | None = None) -> FastAPI:
     settings = settings or Settings()
-    engine = engine or build_engine(settings.COMPANION_ENGINE)
-    app = FastAPI(title="MoodFlow Companion", version="1")
+    engine = engine or build_engine(
+        settings.COMPANION_ENGINE,
+        api_key=settings.ANYMODEL_API_KEY,
+        base_url=settings.ANYMODEL_BASE_URL,
+        model=settings.ANYMODEL_MODEL,
+        timeout_seconds=settings.ANYMODEL_TIMEOUT_SECONDS,
+        reasoning_effort=settings.ANYMODEL_REASONING_EFFORT,
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        try:
+            yield
+        finally:
+            aclose = getattr(engine, "aclose", None)
+            if callable(aclose):
+                await aclose()
+
+    app = FastAPI(title="MoodFlow Companion", version="1", lifespan=lifespan)
 
     @app.exception_handler(ServiceError)
     async def _service_error(_: Request, exc: ServiceError):
