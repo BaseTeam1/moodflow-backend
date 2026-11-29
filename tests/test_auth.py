@@ -83,6 +83,18 @@ async def test_password_is_stored_hashed(client):
     assert user.hashed_password.startswith("$argon2id$")
 
 
+# --- BUG-003 (BAS-106): birth date must be plausible, as in the mobile client ----------
+
+
+@pytest.mark.parametrize("birth_date", ["2999-01-01", "1800-01-01"])
+async def test_implausible_birth_date_is_rejected(client, birth_date):
+    resp = await register(
+        client, birth_date=birth_date, parent_email="parent@example.com", parent_consent_confirmed=True
+    )
+
+    assert resp.status_code == 422
+
+
 # --- BR8: users under 14 need a parent's email and consent ---------------------------
 
 

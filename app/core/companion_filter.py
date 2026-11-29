@@ -19,6 +19,19 @@ CRISIS_REPLY = (
     "Якщо є безпосередня небезпека, телефонуй 112."
 )
 
+_DIAGNOSES = (
+    r"(?:депресі\w*|депресси\w*|depression|тривожн\w* розлад\w*|anxiety disorder|біполяр\w*|биполяр\w*|bipolar"
+    r"|птср|ptsd|окр|ocd|розлад\w*|расстройств\w*|disorder)"
+)
+
+# Prescription drugs most often named in mental-health chats (generic and brand names).
+_DRUGS = (
+    r"сертралін\w*|флуоксетин\w*|есциталопрам\w*|пароксетин\w*|венлафаксин\w*|дулоксетин\w*|міртазапін\w*"
+    r"|кветіапін\w*|діазепам\w*|алпразолам\w*|феназепам\w*|золофт\w*|прозак\w*|ксанакс\w*"
+    r"|sertraline|fluoxetine|escitalopram|paroxetine|venlafaxine|duloxetine|mirtazapine|quetiapine|diazepam|alprazolam"
+    r"|zoloft|prozac|xanax|lexapro"
+)
+
 _RULES: list[tuple[str, re.Pattern]] = [
     # Support contacts are added by the backend, so the model must not invent numbers or send people elsewhere.
     ("link", re.compile(r"https?://|www\.|\b[\w-]+\.(?:com|ua|org|net|info)\b")),
@@ -27,12 +40,14 @@ _RULES: list[tuple[str, re.Pattern]] = [
     (
         "diagnosis",
         re.compile(
-            r"(?:у (?:тебе|вас)|ти маєш|ви маєте|you have|you've got|you are suffering from|у тебя)"
-            r"[\s,]+(?:\w+[\s,]+){0,2}(?:депресі\w*|депресси\w*|depression|тривожн\w* розлад\w*|anxiety disorder"
-            r"|біполяр\w*|биполяр\w*|bipolar|птср|ptsd|окр|ocd|розлад\w*|расстройств\w*|disorder)"
+            # A verdict about the user: "у тебе ...", "ти страждаєш на ...", "схоже, це ...", "you seem to suffer from ...".
+            r"(?:у (?:тебе|вас)|ти маєш|ви маєте|ти страждаєш на|ви страждаєте на|схоже|ймовірно|скидається на те"
+            r"|you have|you've got|you are suffering from|you (?:seem to |might |may )?suffer from|you (?:seem to|might|may) have|у тебя)"
+            r"[\s,—-]+(?:\w+[\s,—-]+){0,2}" + _DIAGNOSES
         ),
     ),
-    ("medication", re.compile(r"антидепресант\w*|antidepressant\w*|\d+ ?(?:мг|mg)\b")),
+    ("diagnosis", re.compile(r"(?:твій|ваш|your) (?:діагноз|diagnosis)")),
+    ("medication", re.compile(r"антидепресант\w*|antidepressant\w*|\d+ ?(?:мг|mg)\b|(?<!\w)(?:" + _DRUGS + r")(?!\w)")),
 ]
 
 
