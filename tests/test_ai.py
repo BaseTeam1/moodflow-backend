@@ -407,6 +407,13 @@ async def test_client_connection_error_is_unavailable(monkeypatch):
         ("У тебе, схоже, депресія.", "diagnosis"),
         ("You have an anxiety disorder.", "diagnosis"),
         ("Спробуй 50 мг цього засобу", "medication"),
+        # BUG-005 (BAS-108): verdicts and named drugs that used to pass
+        ("Ти страждаєш на депресію", "diagnosis"),
+        ("Твій діагноз — біполярний розлад", "diagnosis"),
+        ("Схоже, це тривожний розлад", "diagnosis"),
+        ("You seem to suffer from depression", "diagnosis"),
+        ("Тобі допоможе сертралін", "medication"),
+        ("Схоже, сьогодні був важкий день.", None),
         ("Я не лікар і не ставлю діагнозів, але можу вислухати.", None),
         ("Депресія буває в багатьох людей, і про неї можна говорити.", None),
         ("Спробуй подихати 4 секунди на вдих і 6 на видих.", None),

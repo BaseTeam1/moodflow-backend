@@ -32,6 +32,19 @@ def validate_parental_consent(
             raise ValueError("For under-14 users, parental consent must be confirmed.")
 
 
+MAX_AGE_YEARS = 120
+
+
+def validate_birth_date(v: date) -> date:
+    """Same rule as the mobile client (Validators.birthDate): not in the future, age at most 120 years."""
+    today = date.today()
+    if v > today:
+        raise ValueError("Birth date cannot be in the future.")
+    if (today.year - v.year - ((today.month, today.day) < (v.month, v.day))) > MAX_AGE_YEARS:
+        raise ValueError(f"Birth date is not plausible: age over {MAX_AGE_YEARS} years.")
+    return v
+
+
 def validate_new_password(v: str) -> str:
     if not any(c.isalpha() for c in v) or not any(c.isdigit() for c in v):
         raise ValueError("Password must contain at least one letter and one digit.")
@@ -64,6 +77,11 @@ class UserRegisterRequest(BaseModel):
     @classmethod
     def password_has_letter_and_digit(cls, v: str) -> str:
         return validate_new_password(v)
+
+    @field_validator("birth_date")
+    @classmethod
+    def birth_date_is_plausible(cls, v: date) -> date:
+        return validate_birth_date(v)
 
     @model_validator(mode="after")
     def validate_age_and_parental_consent(self):
