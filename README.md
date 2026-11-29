@@ -27,6 +27,11 @@ Starts `postgres-db`, `fastapi-backend` (applies migrations on start, serves on 
 [`companion-service/README.md`](companion-service/README.md)) and `pgweb`.
 Stop the backend container before running `uvicorn` locally, both use port 8000.
 
+## Staging
+
+`docker-compose.staging.yml` (Caddy with HTTPS, nothing else exposed) and the Azure VM guide:
+[`deploy/README.md`](deploy/README.md).
+
 ## Lint and tests
 
 ```

@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import Depends, FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -12,6 +14,8 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.errors import register_error_handlers
 from app.schemas.common import ERROR_RESPONSES
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="MoodFlow API", version="0.0.1")
 register_error_handlers(app)
@@ -31,9 +35,11 @@ app.include_router(ai_router, prefix="/api/v1", responses=ERROR_RESPONSES)
 async def health_check(response: Response, db: AsyncSession = Depends(get_db)):
     try:
         result = await db.execute(text("SELECT 1"))
-    except Exception as e:  # noqa: BLE001
+    except Exception:
+        # The endpoint is public: the reason goes to the log, not to whoever asks.
+        logger.exception("Health check: database is unreachable")
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        return {"status": "unhealthy", "error": str(e)}
+        return {"status": "unhealthy", "db_connected": False}
     return {"status": "ok", "db_connected": result.scalar() == 1}
 
 
