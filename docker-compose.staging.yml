@@ -1,0 +1,89 @@
+# Staging stack: one VM, HTTPS through Caddy, nothing else reachable from outside.
+#   docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --build
+# Setup and day-to-day commands: deploy/README.md. docker-compose.yml stays the local dev stack.
+name: moodflow-staging
+
+x-logging: &logging
+  # Rotate container logs so they can't fill the VM disk.
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  postgres-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-moodflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.staging}
+      POSTGRES_DB: ${POSTGRES_DB:-moodflow}
+    # No ports: only the backend reaches the database, over the compose network.
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  fastapi-backend:
+    build: .
+    restart: unless-stopped
+    env_file: .env.staging
+    environment:
+      # Built here so the password lives in one place. Use a URL-safe password (letters, digits, - and _).
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-moodflow}:${POSTGRES_PASSWORD}@postgres-db:5432/${POSTGRES_DB:-moodflow}
+      COMPANION_URL: http://companion-ml:8100
+    # Only Caddy talks to it, so the client address in X-Forwarded-For can be trusted (rate limits use it).
+    command: >-
+      sh -c "alembic upgrade head &&
+      exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+    logging: *logging
+
+  companion-ml:
+    build: ./companion-service
+    restart: unless-stopped
+    # Only its own settings: the backend's secrets (JWT, encryption key) never reach this container.
+    environment:
+      COMPANION_API_KEY: ${COMPANION_API_KEY:?set COMPANION_API_KEY in .env.staging}
+      COMPANION_ENGINE: ${COMPANION_ENGINE:-stub}
+      ANYMODEL_API_KEY: ${ANYMODEL_API_KEY:-}
+      ANYMODEL_BASE_URL: ${ANYMODEL_BASE_URL:-https://anymodel.org/v1}
+      ANYMODEL_MODEL: ${ANYMODEL_MODEL:-am/nemotron-3-ultra-550b-a55b}
+      ANYMODEL_TIMEOUT_SECONDS: ${ANYMODEL_TIMEOUT_SECONDS:-18.0}
+      ANYMODEL_REASONING_EFFORT: ${ANYMODEL_REASONING_EFFORT:-none}
+    logging: *logging
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      STAGING_DOMAIN: ${STAGING_DOMAIN:?set STAGING_DOMAIN in .env.staging}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates: keep the volume, or Let's Encrypt rate limits may bite after a few re-creations.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - fastapi-backend
+    logging: *logging
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

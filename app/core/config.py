@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     # User messages per UTC day (crisis messages are never blocked) and messages sent to the model per call.
     COMPANION_DAILY_LIMIT: int = 50
     COMPANION_HISTORY_LIMIT: int = Field(default=20, ge=1, le=20)
+    # Per-client limits on login, registration and the emailed-code endpoints (app/core/rate_limit.py).
+    RATE_LIMIT_ENABLED: bool = True
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

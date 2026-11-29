@@ -15,6 +15,7 @@ from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.rate_limit import limiter
 from app.main import app
 
 API = "/api/v1"
@@ -45,6 +46,8 @@ async def clean_db():
     async with engine.begin() as conn:
         await conn.execute(text("DELETE FROM tags WHERE user_id IS NOT NULL"))
         await conn.execute(text("DELETE FROM users"))
+    # Every test client has the same address, so the auth limits would carry over between tests.
+    limiter.reset()
     yield
 
 

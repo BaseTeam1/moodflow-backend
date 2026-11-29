@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user
 from app.core.database import get_db
+from app.core.rate_limit import rate_limit
 from app.models.user import User
 from app.schemas.auth import (
     EmailChangeConfirm,
@@ -22,6 +23,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 @router.post(
     "/register",
+    dependencies=[Depends(rate_limit("register", limit=10, window_seconds=3600))],
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Register a new user"
@@ -32,6 +34,7 @@ async def register(payload: UserRegisterRequest, db: AsyncSession = Depends(get_
 
 @router.post(
     "/login",
+    dependencies=[Depends(rate_limit("login", limit=10, window_seconds=60))],
     response_model=TokenResponse,
     summary="Authenticate a user and return a JWT token"
 )
@@ -79,6 +82,7 @@ async def deactivate_account(
 
 @router.post(
     "/password-reset/request",
+    dependencies=[Depends(rate_limit("password_reset_request", limit=5, window_seconds=600))],
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Email a 6-digit password reset code (same answer whether or not the email is registered)"
 )
@@ -88,6 +92,7 @@ async def request_password_reset(payload: PasswordResetRequest, db: AsyncSession
 
 @router.post(
     "/password-reset/confirm",
+    dependencies=[Depends(rate_limit("password_reset_confirm", limit=10, window_seconds=600))],
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Set a new password with the emailed code"
 )
@@ -97,6 +102,7 @@ async def confirm_password_reset(payload: PasswordResetConfirm, db: AsyncSession
 
 @router.post(
     "/me/email-change",
+    dependencies=[Depends(rate_limit("email_change_request", limit=5, window_seconds=600))],
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Start an email change: checks the password and emails a code to the new address"
 )
@@ -110,6 +116,7 @@ async def request_email_change(
 
 @router.post(
     "/me/email-change/confirm",
+    dependencies=[Depends(rate_limit("email_change_confirm", limit=10, window_seconds=600))],
     response_model=UserResponse,
     summary="Finish an email change with the code sent to the new address"
 )
