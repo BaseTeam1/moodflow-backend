@@ -1,7 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Query, status
-from pydantic import AwareDatetime
+from pydantic import AwareDatetime, BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user
@@ -10,7 +10,7 @@ from app.core.pagination import Pagination, pagination_params
 from app.models.user import User
 from app.schemas.common import Page
 from app.schemas.mood import MoodEntryCreateRequest, MoodEntryResponse, MoodEntryUpdateRequest
-from app.services import mood_service
+from app.services import mood_service, privacy_service
 
 router = APIRouter(prefix="/moods", tags=["Moods"])
 
@@ -90,3 +90,20 @@ async def delete_entry(
     db: AsyncSession = Depends(get_db)
 ):
     await mood_service.delete_entry(db, current_user, entry_id)
+
+
+class ClearHistoryResponse(BaseModel):
+    deleted_entries: int
+    deleted_reports: int
+
+
+@router.delete(
+    "",
+    response_model=ClearHistoryResponse,
+    summary="Clear the history: delete all my entries, their comments and my reports (US-17, cannot be undone)"
+)
+async def clear_history(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    return await privacy_service.clear_history(db, current_user)

@@ -22,15 +22,26 @@ class DecryptionError(Exception):
     """Ciphertext is corrupted, was encrypted with another key, or belongs to another owner."""
 
 
-def encrypt(plaintext: str, aad: bytes) -> bytes:
+def encrypt_bytes(data: bytes, aad: bytes) -> bytes:
     nonce = os.urandom(NONCE_SIZE)
-    return nonce + _aesgcm.encrypt(nonce, plaintext.encode("utf-8"), aad)
+    return nonce + _aesgcm.encrypt(nonce, data, aad)
 
 
-def decrypt(blob: bytes, aad: bytes) -> str:
+def decrypt_bytes(blob: bytes, aad: bytes) -> bytes:
     if len(blob) < NONCE_SIZE + TAG_SIZE:
         raise DecryptionError("Ciphertext is too short.")
     try:
-        return _aesgcm.decrypt(blob[:NONCE_SIZE], blob[NONCE_SIZE:], aad).decode("utf-8")
-    except (InvalidTag, UnicodeDecodeError) as e:
+        return _aesgcm.decrypt(blob[:NONCE_SIZE], blob[NONCE_SIZE:], aad)
+    except InvalidTag as e:
+        raise DecryptionError("Unable to decrypt value.") from e
+
+
+def encrypt(plaintext: str, aad: bytes) -> bytes:
+    return encrypt_bytes(plaintext.encode("utf-8"), aad)
+
+
+def decrypt(blob: bytes, aad: bytes) -> str:
+    try:
+        return decrypt_bytes(blob, aad).decode("utf-8")
+    except UnicodeDecodeError as e:
         raise DecryptionError("Unable to decrypt value.") from e

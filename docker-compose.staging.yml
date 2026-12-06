@@ -36,6 +36,9 @@ services:
       # Built here so the password lives in one place. Use a URL-safe password (letters, digits, - and _).
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-moodflow}:${POSTGRES_PASSWORD}@postgres-db:5432/${POSTGRES_DB:-moodflow}
       COMPANION_URL: http://companion-ml:8100
+    # Firebase service account for reminder pushes (FCM_CREDENTIALS_FILE in .env.staging).
+    volumes:
+      - ./secrets:/run/secrets/moodflow:ro
     # Only Caddy talks to it, so the client address in X-Forwarded-For can be trusted (rate limits use it).
     command: >-
       sh -c "alembic upgrade head &&
