@@ -10,3 +10,5 @@ pwdlib[argon2]>=0.2.0
 cryptography>=42.0.0
 python-multipart>=0.0.9
 httpx>=0.27
+# IANA time zones for zoneinfo on Windows (Linux images have them already); used by analytics.
+tzdata>=2024.1

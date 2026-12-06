@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.ai import router as ai_router
+from app.api.v1.analytics import router as analytics_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.comments import router as comments_router
 from app.api.v1.moods import router as moods_router
@@ -31,6 +32,7 @@ app.include_router(tags_router, prefix="/api/v1", responses=ERROR_RESPONSES)
 app.include_router(moods_router, prefix="/api/v1", responses=ERROR_RESPONSES)
 app.include_router(comments_router, prefix="/api/v1", responses=ERROR_RESPONSES)
 app.include_router(ai_router, prefix="/api/v1", responses=ERROR_RESPONSES)
+app.include_router(analytics_router, prefix="/api/v1", responses=ERROR_RESPONSES)
 @app.get("/health", tags = ["Health"])
 async def health_check(response: Response, db: AsyncSession = Depends(get_db)):
     try:
