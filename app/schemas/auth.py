@@ -1,7 +1,8 @@
 import uuid
 from datetime import date, datetime
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, field_validator, model_validator
 
 
 def _empty_to_none(v):
@@ -101,8 +102,19 @@ class UserResponse(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+    # Profile picture (US-06/US-07). A preset is drawn by the client from its assets; an upload is fetched
+    # with GET /auth/me/avatar (needs the token, so it can't be a plain image URL).
+    avatar_preset: str | None = Field(default=None, description="One of GET /auth/avatar-presets, or null.")
+    avatar_updated_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+    @computed_field
+    @property
+    def avatar_kind(self) -> Literal["none", "preset", "upload"]:
+        if self.avatar_preset:
+            return "preset"
+        return "upload" if self.avatar_updated_at else "none"
 
 
 class UserUpdateRequest(BaseModel):
@@ -168,3 +180,18 @@ class EmailChangeRequest(BaseModel):
 
 class EmailChangeConfirm(BaseModel):
     code: str = CODE_FIELD
+
+
+class AvatarPresetRequest(BaseModel):
+    preset: str = Field(min_length=1, max_length=32, examples=["avatar_01"])
+
+
+class AvatarPresetsResponse(BaseModel):
+    presets: list[str]
+    upload_formats: list[str]
+    upload_max_bytes: int
+
+
+class AccountDeleteRequest(BaseModel):
+    # US: "Видалити акаунт" is confirmed with the password.
+    password: str = Field(min_length=1, max_length=128)

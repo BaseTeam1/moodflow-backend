@@ -34,6 +34,20 @@ class Settings(BaseSettings):
     COMPANION_HISTORY_LIMIT: int = Field(default=20, ge=1, le=20)
     # Per-client limits on login, registration and the emailed-code endpoints (app/core/rate_limit.py).
     RATE_LIMIT_ENABLED: bool = True
+    # Push notifications (app/core/push.py): "disabled" sends nothing, "console" logs the push (local dev),
+    # "fcm" sends through Firebase Cloud Messaging HTTP v1 with a service account JSON file.
+    PUSH_BACKEND: Literal["disabled", "console", "fcm"] = "disabled"
+    FCM_PROJECT_ID: str = ""
+    FCM_CREDENTIALS_FILE: str = ""
+    # Daily reminders (app/services/reminder_service.py): the loop runs inside the API process. Off by default
+    # so tests and local runs don't send anything; with several workers the notification log still keeps
+    # it to one push a day (BR5).
+    REMINDER_SCHEDULER_ENABLED: bool = False
+    REMINDER_CHECK_SECONDS: int = Field(default=60, ge=10)
+    # A reminder that couldn't go out at its time (server down) is still sent within this many minutes.
+    REMINDER_WINDOW_MINUTES: int = Field(default=120, ge=1, le=600)
+    # Uploaded profile photos (US-06).
+    AVATAR_MAX_BYTES: int = 2 * 1024 * 1024
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

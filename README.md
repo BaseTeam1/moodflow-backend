@@ -27,6 +27,13 @@ Starts `postgres-db`, `fastapi-backend` (applies migrations on start, serves on 
 [`companion-service/README.md`](companion-service/README.md)) and `pgweb`.
 Stop the backend container before running `uvicorn` locally, both use port 8000.
 
+## Daily reminders (push)
+
+The reminder loop runs inside the API process and is off by default. To try it locally without Firebase,
+set `PUSH_BACKEND=console` and `REMINDER_SCHEDULER_ENABLED=true` in `.env`: due reminders are then only
+written to the log. Real pushes need `PUSH_BACKEND=fcm`, `FCM_PROJECT_ID` and `FCM_CREDENTIALS_FILE` (a
+Firebase service account JSON, never committed). At most one notification a day per user (BR5).
+
 ## Staging
 
 `docker-compose.staging.yml` (Caddy with HTTPS, nothing else exposed) and the Azure VM guide:

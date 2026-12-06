@@ -27,6 +27,10 @@ class User(Base):
     # doesn't reset the limit.
     ai_usage_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     ai_usage_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    # Profile picture (US-06/US-07): a picture from the collection (app/core/images.AVATAR_PRESETS), or, when
+    # NULL and avatar_updated_at is set, an uploaded photo in user_avatars.
+    avatar_preset: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    avatar_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),

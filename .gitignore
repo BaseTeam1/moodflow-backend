@@ -234,3 +234,5 @@ CLAUDE.md
 #roadmap
 ROADMAP.md
 
+# Firebase service account and other files mounted into the staging backend
+secrets/
