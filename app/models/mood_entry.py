@@ -66,6 +66,13 @@ class MoodEntry(Base):
     source: Mapped[str] = mapped_column(String(10), default=MoodSource.MANUAL, nullable=False)
     status: Mapped[str] = mapped_column(String(10), default=MoodStatus.CONFIRMED, nullable=False)
     is_crisis_detected: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # AI drafts (BR3): the conversation the draft was read from. Kept if the conversation is deleted.
+    ai_conversation_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("ai_conversations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     logged_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),

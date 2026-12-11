@@ -53,6 +53,18 @@ async def list_entries(
 
 
 @router.get(
+    "/drafts",
+    response_model=list[MoodEntryResponse],
+    summary="AI drafts waiting for confirmation (BR3), newest first"
+)
+async def list_drafts(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    return await mood_service.list_drafts(db, current_user)
+
+
+@router.get(
     "/{entry_id}",
     response_model=MoodEntryResponse,
     summary="Get one mood entry"
@@ -77,6 +89,20 @@ async def update_entry(
     db: AsyncSession = Depends(get_db)
 ):
     return await mood_service.update_entry(db, current_user, entry_id, payload)
+
+
+@router.post(
+    "/{entry_id}/confirm",
+    response_model=MoodEntryResponse,
+    summary="Confirm an AI draft (BR3), optionally with changes; delete it to reject"
+)
+async def confirm_entry(
+    entry_id: uuid.UUID,
+    payload: MoodEntryUpdateRequest | None = None,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    return await mood_service.confirm_entry(db, current_user, entry_id, payload or MoodEntryUpdateRequest())
 
 
 @router.delete(

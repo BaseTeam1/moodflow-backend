@@ -118,6 +118,44 @@ Error body: `{"error": {"code": "<snake_case>", "message": "<text>"}}` (same sha
 The backend maps every non-200 response, timeout and connection error to its own
 `503 companion_unavailable` for the app and does not retry automatically.
 
+## `POST /v1/extract` (added 2026-12-11, additive in v1)
+
+A **draft mood entry** read out of the conversation (BR3). The app calls it only when the user taps
+"Зберегти як запис"; the backend stores the result as a `draft` that stays out of history and statistics
+until the user confirms it. Same guarantees as `/v1/reply` (crisis messages are not in `messages`).
+
+Request: exactly the `/v1/reply` request (`request_id`, `locale`, `age_group`, `messages`).
+
+Response `200`:
+
+```json
+{
+  "mood": {
+    "score": 2,
+    "stress_level": 4,
+    "sleep_hours": 5,
+    "tags": ["study", "sleep"],
+    "note": "Завтра іспит, багато напруги, сну було мало."
+  },
+  "crisis": false,
+  "model": "am/nemotron-3-ultra-550b-a55b/x1"
+}
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `mood` | object \| null | `null` when the conversation doesn't say how the user feels today. |
+| `mood.score` | int 1–5 | 1 very bad … 5 very good. Required when `mood` is not null. |
+| `mood.stress_level` | int 1–5 \| null | Only if the user talked about stress. |
+| `mood.sleep_hours` | number 0–24 \| null | Only if the user said how long they slept. |
+| `mood.tags` | array of codes | Only `study`, `work`, `sleep`, `social`, `rest`, `activity` (the system tags). May be empty. |
+| `mood.note` | string 1–500 \| null | Short, gender-neutral summary in `locale`. Same "must not contain" rules as a reply. |
+| `crisis` | bool | As in `/v1/reply`. With `crisis: true` the service returns `mood: null`. |
+| `model` | string | Model and **extract prompt** version (`…/x1`). |
+
+The backend runs the crisis check and the reply post-filter on `note`; a note that trips the filter is
+dropped, the rest of the draft is kept. Errors are the same as for `/v1/reply`.
+
 ## Versioning
 
 The path carries the major version (`/v1/...`). Additive changes (new optional fields) keep `v1`;

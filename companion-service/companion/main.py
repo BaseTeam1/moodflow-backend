@@ -21,7 +21,7 @@ from companion.engine import (
     EngineUnavailable,
     build_engine,
 )
-from companion.schemas import ReplyRequest, ReplyResponse
+from companion.schemas import ExtractResponse, ReplyRequest, ReplyResponse
 
 logger = logging.getLogger("companion")
 
@@ -102,6 +102,19 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
             raise ServiceError(503, "model_unavailable", "The model is unavailable.") from None
         logger.info("request %s: %.0f ms, crisis=%s", body.request_id, (time.perf_counter() - started) * 1000,
                     result.crisis)
+        return result
+
+    @app.post("/v1/extract", response_model=ExtractResponse, dependencies=[Depends(require_key)])
+    async def extract(body: ReplyRequest) -> ExtractResponse:
+        """A mood-entry draft from the conversation (BR3). Same request as /v1/reply."""
+        started = time.perf_counter()
+        try:
+            result = await engine.extract(body)
+        except EngineUnavailable:
+            logger.warning("request %s: model unavailable (extract)", body.request_id)
+            raise ServiceError(503, "model_unavailable", "The model is unavailable.") from None
+        logger.info("request %s: extract %.0f ms, mood=%s, crisis=%s", body.request_id,
+                    (time.perf_counter() - started) * 1000, result.mood is not None, result.crisis)
         return result
 
     return app
