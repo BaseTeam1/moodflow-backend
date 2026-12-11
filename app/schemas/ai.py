@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.schemas.mood import SupportContact
+from app.schemas.mood import MoodEntryResponse, SupportContact
 
 MESSAGE_MAX_LENGTH = 2000
 
@@ -54,5 +54,14 @@ class AiExchangeResponse(BaseModel):
     user_message: AiMessageResponse
     reply: AiMessageResponse
     # Filled when the message or the reply was flagged (BR1). Show them next to the reply.
+    support_contacts: list[SupportContact] = []
+    messages_left_today: int
+
+
+class AiDraftResponse(BaseModel):
+    """`POST /ai/conversations/{id}/draft` (BR3). `draft` is None when the conversation doesn't say enough
+    about today's mood, or when it suggests a crisis (then `support_contacts` is filled)."""
+
+    draft: MoodEntryResponse | None
     support_contacts: list[SupportContact] = []
     messages_left_today: int

@@ -8,6 +8,7 @@ from app.core.database import get_db
 from app.core.pagination import Pagination, pagination_params
 from app.models.user import User
 from app.schemas.ai import (
+    AiDraftResponse,
     AiExchangeResponse,
     AiMessageRequest,
     AiMessageResponse,
@@ -117,3 +118,16 @@ async def send_message(
     db: AsyncSession = Depends(get_db),
 ):
     return await ai_service.send_message(db, current_user, conversation_id, payload)
+
+
+@router.post(
+    "/conversations/{conversation_id}/draft",
+    response_model=AiDraftResponse,
+    summary="Make a draft mood entry from the conversation (BR3); confirm it with POST /moods/{id}/confirm",
+)
+async def create_draft(
+    conversation_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ai_service.create_draft(db, current_user, conversation_id)

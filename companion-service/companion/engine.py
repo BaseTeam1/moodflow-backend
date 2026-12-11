@@ -7,8 +7,16 @@ from typing import Protocol
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
-from companion.prompts import PROMPT_VERSION, RESPONSE_JSON_SCHEMA, build_system_prompt
-from companion.schemas import ReplyRequest, ReplyResponse
+from companion.prompts import (
+    EXTRACT_JSON_SCHEMA,
+    EXTRACT_PROMPT_VERSION,
+    PROMPT_VERSION,
+    RESPONSE_JSON_SCHEMA,
+    TAG_CODES,
+    build_extract_prompt,
+    build_system_prompt,
+)
+from companion.schemas import ExtractResponse, MoodDraft, ReplyRequest, ReplyResponse
 
 logger = logging.getLogger("companion")
 
@@ -37,6 +45,8 @@ class Engine(Protocol):
 
     async def reply(self, request: ReplyRequest) -> ReplyResponse: ...
 
+    async def extract(self, request: ReplyRequest) -> ExtractResponse: ...
+
 
 _STUB_REPLIES = {
     "uk": (
@@ -59,10 +69,43 @@ class StubEngine:
     async def reply(self, request: ReplyRequest) -> ReplyResponse:
         return ReplyResponse(reply=_STUB_REPLIES[request.locale], crisis=False, model=self.model)
 
+    async def extract(self, request: ReplyRequest) -> ExtractResponse:
+        """A neutral draft, so the confirm flow can be tried without a model."""
+        return ExtractResponse(mood=MoodDraft(score=3), crisis=False, model=self.model)
+
 
 class _ModelOutput(BaseModel):
     reply: str = Field(min_length=1)
     crisis: bool
+
+
+class _ExtractOutput(BaseModel):
+    crisis: bool
+    has_mood: bool
+    score: int | None = None
+    stress_level: int | None = None
+    sleep_hours: float | None = None
+    tags: list[str] = Field(default_factory=list)
+    note: str | None = None
+
+
+def _in_range(value, low, high):
+    return value if value is not None and low <= value <= high else None
+
+
+def _to_draft(out: _ExtractOutput) -> MoodDraft | None:
+    """Model output -> draft. Out-of-range optional fields are dropped; no valid score means no draft."""
+    if out.crisis or not out.has_mood or _in_range(out.score, 1, 5) is None:
+        return None
+    tags = list(dict.fromkeys(t for t in out.tags if t in TAG_CODES))
+    note = _sanitize_reply(out.note)[:500].strip() if out.note else ""
+    return MoodDraft(
+        score=out.score,
+        stress_level=_in_range(out.stress_level, 1, 5),
+        sleep_hours=_in_range(out.sleep_hours, 0, 24),
+        tags=tags,
+        note=note or None,
+    )
 
 
 def _format_model_version(model_id: str, prompt_version: str) -> str:
@@ -142,6 +185,7 @@ class AnyModelEngine:
         self.base_url = base_url.rstrip("/")
         self.model_id = model_id.strip()
         self.model = _format_model_version(self.model_id, PROMPT_VERSION)
+        self.extract_model = _format_model_version(self.model_id, EXTRACT_PROMPT_VERSION)
         self.timeout_seconds = timeout_seconds
         self.reasoning_effort = reasoning_effort
         self.max_tokens = max_tokens
@@ -156,15 +200,15 @@ class AnyModelEngine:
         if self._owns_client:
             await self._client.aclose()
 
-    async def reply(self, request: ReplyRequest) -> ReplyResponse:
-        system_prompt = build_system_prompt(request.locale, request.age_group)
+    async def _complete(self, request: ReplyRequest, system_prompt: str, response_format: dict) -> str:
+        """One chat completion; returns the message content (code fence removed) or raises EngineUnavailable."""
         payload = {
             "model": self.model_id,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 *[{"role": m.role, "content": m.content} for m in request.messages],
             ],
-            "response_format": RESPONSE_JSON_SCHEMA,
+            "response_format": response_format,
             "reasoning_effort": self.reasoning_effort,
             "store": False,
             "temperature": self.temperature,
@@ -202,8 +246,11 @@ class AnyModelEngine:
             raise EngineUnavailable
 
         fence_match = _CODE_FENCE_RE.match(content)
-        if fence_match:
-            content = fence_match.group(1)
+        return fence_match.group(1) if fence_match else content
+
+    async def reply(self, request: ReplyRequest) -> ReplyResponse:
+        system_prompt = build_system_prompt(request.locale, request.age_group)
+        content = await self._complete(request, system_prompt, RESPONSE_JSON_SCHEMA)
 
         try:
             parsed = _ModelOutput.model_validate_json(content)
@@ -217,6 +264,17 @@ class AnyModelEngine:
             raise EngineUnavailable
 
         return ReplyResponse(reply=cleaned_reply, crisis=parsed.crisis, model=self.model)
+
+    async def extract(self, request: ReplyRequest) -> ExtractResponse:
+        content = await self._complete(request, build_extract_prompt(request.locale), EXTRACT_JSON_SCHEMA)
+
+        try:
+            parsed = _ExtractOutput.model_validate_json(content)
+        except ValidationError:
+            logger.warning("request %s: extract content failed schema validation", request.request_id)
+            raise EngineUnavailable from None
+
+        return ExtractResponse(mood=_to_draft(parsed), crisis=parsed.crisis, model=self.extract_model)
 
 
 def build_engine(

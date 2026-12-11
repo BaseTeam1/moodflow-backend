@@ -5,7 +5,8 @@ The MoodFlow AI companion model as a separate HTTP service. The contract with th
 
 Supported engines (`COMPANION_ENGINE`):
 
-- **`stub`** (default): fixed supportive reply, `crisis: false`. For wiring and tests without a model key.
+- **`stub`** (default): fixed supportive reply, `crisis: false`, and a neutral draft (`score: 3`) from
+  `/v1/extract`. For wiring and tests without a model key.
 - **`anymodel`**: OpenAI-compatible LLM integration via [AnyModel](https://anymodel.org), defaulting to
   `am/nemotron-3-ultra-550b-a55b` (`model` reported as `am/nemotron-3-ultra-550b-a55b/p1` with prompt version).
 
@@ -14,7 +15,8 @@ Supported engines (`COMPANION_ENGINE`):
 - `companion/engine.py`: `StubEngine`, `AnyModelEngine`, and `build_engine`. Raise `EngineUnavailable` when the
   provider is down, timed out, or out of quota (→ 503).
 - `companion/prompts.py`: `PROMPT_VERSION`, structured JSON output schema (`reply`, `crisis`), and `uk`/`en`
-  system prompts for `teen` and `adult`.
+  system prompts for `teen` and `adult`. `EXTRACT_PROMPT_VERSION` and the `/v1/extract` prompt and schema
+  (mood draft for BR3).
 
 Rules that hold for any engine (details in the contract): no diagnoses, no phone numbers or links in
 the reply, never log message text, set `crisis: true` when you see risk. For AnyModel privacy, enable

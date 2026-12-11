@@ -22,19 +22,32 @@ from app.core.crypto import decrypt, encrypt
 from app.core.errors import AppError
 from app.core.pagination import Pagination, paginate
 from app.models.ai import MODEL_CRISIS, MODEL_FILTERED, AiConversation, AiMessage, AiRole
+from app.models.tag import Tag
 from app.models.user import User
 from app.schemas.ai import (
+    AiDraftResponse,
     AiExchangeResponse,
     AiMessageRequest,
     AiMessageResponse,
     CompanionStatus,
 )
 from app.schemas.common import Page
+from app.services import mood_service
 
 logger = logging.getLogger(__name__)
 
 COMPANION_MIN_AGE = 14
 ADULT_AGE = 18
+
+# `/v1/extract` tag codes → the system tags seeded in migration a3f9c2d71e05.
+DRAFT_TAG_IDS = {
+    "study": uuid.UUID("99f6e40a-eb40-4a6f-b908-a369beafbf3c"),
+    "work": uuid.UUID("865d725e-a489-41b4-84ea-ea3267bca644"),
+    "sleep": uuid.UUID("9aa9eb30-ba0a-4189-83c9-02d393705751"),
+    "social": uuid.UUID("cb3286e2-ed2f-4122-9882-6ad4f6fc124a"),
+    "rest": uuid.UUID("e6aa7916-07be-4204-bae6-f2f52424197a"),
+    "activity": uuid.UUID("0a1c8a40-bf19-4897-a828-d04b8d3adb4a"),
+}
 
 
 # --- access -------------------------------------------------------------------------------------------
@@ -272,7 +285,13 @@ async def list_messages(
     )
 
 
-async def _history_for_model(db: AsyncSession, user: User, conversation: AiConversation) -> list[ChatTurn]:
+def _age_group(user: User) -> str:
+    return "adult" if _age(user.birth_date) >= ADULT_AGE else "teen"
+
+
+async def _history_for_model(
+    db: AsyncSession, user: User, conversation: AiConversation, limit: int | None = None
+) -> list[ChatTurn]:
     """The latest messages before the new one, oldest first. Texts that matched the crisis keywords and the
     backend's own crisis replies are left out: the model never sees them (BR1)."""
     rows = await db.scalars(
@@ -283,7 +302,7 @@ async def _history_for_model(db: AsyncSession, user: User, conversation: AiConve
             AiMessage.model.is_distinct_from(MODEL_CRISIS),
         )
         .order_by(AiMessage.created_at.desc())
-        .limit(settings.COMPANION_HISTORY_LIMIT - 1)
+        .limit(limit or settings.COMPANION_HISTORY_LIMIT - 1)
     )
     turns = [ChatTurn(role=m.role, content=decrypt(m.encrypted_content, user.id.bytes)) for m in rows]
     return list(reversed(turns))
@@ -348,7 +367,7 @@ async def send_message(
     try:
         result = await companion_client.get_reply(
             [*history, ChatTurn(role="user", content=text)],
-            age_group="adult" if _age(user.birth_date) >= ADULT_AGE else "teen",
+            age_group=_age_group(user),
         )
     except CompanionUnavailable:
         await _refund_quota(db, user)
@@ -376,3 +395,68 @@ async def send_message(
         support_contacts=SUPPORT_CONTACTS if reply_crisis else [],
         messages_left_today=left,
     )
+
+
+# --- AI drafts (BR3) ----------------------------------------------------------------------------------
+
+async def create_draft(db: AsyncSession, user: User, conversation_id: uuid.UUID) -> AiDraftResponse:
+    """"Зберегти як запис": the model reads today's mood out of the conversation and the backend stores it
+    as a draft. Drafts stay out of history and statistics until the user confirms them. Counts as one
+    message towards the daily limit."""
+    _ensure_access(user)
+    conversation = await _get_own_conversation(db, user, conversation_id)
+    history = await _history_for_model(db, user, conversation, limit=settings.COMPANION_HISTORY_LIMIT)
+    # The contract wants the last message from the user; the companion's last reply adds nothing here.
+    while history and history[-1].role != "user":
+        history.pop()
+    if not history:
+        raise AppError(
+            "Tell the companion about your day first.",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="draft_nothing_to_read",
+        )
+
+    _ensure_service()
+    left = await _take_quota(db, user)
+    if left is None:
+        await db.rollback()
+        raise AppError(
+            f"Daily limit of {settings.COMPANION_DAILY_LIMIT} messages reached.",
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            code="companion_daily_limit",
+        )
+    await db.commit()
+
+    try:
+        result = await companion_client.get_draft(history, age_group=_age_group(user))
+    except CompanionUnavailable:
+        await _refund_quota(db, user)
+        await db.commit()
+        raise _unavailable() from None
+
+    mood = result.mood
+    note = mood.note if mood else None
+    if note is not None and (reason := check_reply(note)) is not None:
+        # BR2: a note that trips the reply filter is dropped; the numbers are still useful.
+        logger.warning("AI draft note for conversation %s dropped by the post-filter (%s)", conversation.id, reason)
+        note = None
+    if result.crisis or (note is not None and check_crisis(note).detected):
+        # BR1: no draft, the app shows the support contacts.
+        logger.warning("AI draft for conversation %s not created: crisis", conversation.id)
+        return AiDraftResponse(draft=None, support_contacts=SUPPORT_CONTACTS, messages_left_today=left)
+    if mood is None:
+        return AiDraftResponse(draft=None, messages_left_today=left)
+
+    tag_ids = [DRAFT_TAG_IDS[code] for code in dict.fromkeys(mood.tags)]
+    tags = list(await db.scalars(select(Tag).where(Tag.id.in_(tag_ids), Tag.user_id.is_(None)))) if tag_ids else []
+    entry = await mood_service.create_ai_draft(
+        db,
+        user,
+        conversation_id=conversation.id,
+        score=mood.score,
+        stress_level=mood.stress_level,
+        sleep_hours=mood.sleep_hours,
+        tags=tags,
+        note=note,
+    )
+    return AiDraftResponse(draft=mood_service.draft_response(entry, user), messages_left_today=left)
