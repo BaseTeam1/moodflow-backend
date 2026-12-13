@@ -83,8 +83,8 @@ async def delete_avatar(
     "/me/export",
     response_class=Response,
     dependencies=[Depends(rate_limit("export", limit=10, window_seconds=3600))],
-    responses={200: {"content": {"application/json": {}, "text/csv": {}}}},
-    summary="Download my data: JSON with everything or CSV with the mood entries (422 nothing_to_export)"
+    responses={200: {"content": {"application/json": {}, "text/csv": {}, privacy_service.XLSX_MEDIA_TYPE: {}}}},
+    summary="Download my data: JSON with everything, CSV or XLSX with the mood entries (422 nothing_to_export)"
 )
 async def export_data(
     format: privacy_service.ExportFormat = Query("json"),

@@ -12,3 +12,5 @@ python-multipart>=0.0.9
 httpx>=0.27
 # IANA time zones for zoneinfo on Windows (Linux images have them already); used by analytics.
 tzdata>=2024.1
+# XLSX export: opens with Cyrillic intact in Google Sheets on Android, unlike CSV.
+openpyxl>=3.1
