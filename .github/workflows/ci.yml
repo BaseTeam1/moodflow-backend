@@ -48,6 +48,9 @@ jobs:
       - name: Lint
         run: ruff check .
 
+      - name: API schema is up to date (docs/openapi.json)
+        run: python scripts/export_openapi.py --check
+
       - name: Companion service tests
         working-directory: companion-service
         run: pytest

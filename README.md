@@ -2,6 +2,9 @@
 
 FastAPI + SQLAlchemy (asyncpg) + PostgreSQL API for MoodFlow.
 
+Current version: 1.0.0 (MVP), see [`CHANGELOG.md`](CHANGELOG.md). Documents: [privacy policy](docs/privacy-policy.md),
+[terms of use](docs/terms.md), [API schema](docs/openapi.json), [companion API](docs/companion-api.md).
+
 ## Setup (local dev)
 
 ```
@@ -15,6 +18,14 @@ uvicorn app.main:app --reload
 ```
 
 Docs: http://localhost:8000/docs · pgweb: http://localhost:8081
+
+## API schema
+
+`docs/openapi.json` is generated from the code. After changing endpoints or schemas, regenerate it, otherwise CI fails:
+
+```
+python scripts/export_openapi.py
+```
 
 ## Full stack in Docker
 
@@ -55,4 +66,5 @@ alembic upgrade head
 pytest
 ```
 
-CI (`.github/workflows/ci.yml`) runs lint, migrations, `alembic check` and `pytest` on every push/PR to `main`.
+CI (`.github/workflows/ci.yml`) runs lint, the API schema check, migrations, `alembic check`, the business rules
+release gate (`pytest -m critical`) and `pytest` on every push/PR to `main`, then builds both Docker images.

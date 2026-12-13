@@ -36,7 +36,7 @@ async def lifespan(_: FastAPI):
             await task
 
 
-app = FastAPI(title="MoodFlow API", version="0.0.1", lifespan=lifespan)
+app = FastAPI(title="MoodFlow API", version="1.0.0", lifespan=lifespan)
 register_error_handlers(app)
 app.add_middleware(
     CORSMiddleware,
