@@ -7,3 +7,4 @@ lint.isort.known-first-party = ["app", "companion"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+markers = ["critical: release gate for the business rules BR1-BR8 (tests/test_business_rules.py)"]

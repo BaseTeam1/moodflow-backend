@@ -58,6 +58,10 @@ jobs:
       - name: Check models match migrations
         run: alembic check
 
+      - name: Critical business rules (BR1-BR8)
+        # Release gate (tests/test_business_rules.py); also part of the full run below, shown separately.
+        run: pytest -m critical
+
       - name: Tests
         # Exit code 5 = no tests collected; allowed until QA adds the test suite.
         run: |
@@ -66,3 +70,47 @@ jobs:
           rc=$?
           if [ "$rc" -eq 5 ]; then echo "No tests collected yet."; exit 0; fi
           exit $rc
+
+  docker-build:
+    # TR: the images are built in CI. Builds both images and checks that the API starts,
+    # applies the migrations to an empty database and answers /health.
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: moodflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d moodflow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build backend image
+        run: docker build -t moodflow-backend:ci .
+
+      - name: Build companion image
+        run: docker build -t moodflow-companion:ci companion-service
+
+      - name: Smoke test the backend image
+        run: |
+          docker run -d --name api --network host \
+            -e DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/moodflow \
+            -e JWT_SECRET_KEY=ci-only-secret-not-for-production-use-0123456789 \
+            -e ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            moodflow-backend:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/health; then echo; docker stop api; exit 0; fi
+            sleep 2
+          done
+          docker logs api
+          exit 1
