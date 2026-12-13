@@ -13,6 +13,8 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import status
+from openpyxl import Workbook
+from openpyxl.styles import Font
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,7 +31,7 @@ from app.services import notification_service
 
 logger = logging.getLogger(__name__)
 
-ExportFormat = Literal["json", "csv"]
+ExportFormat = Literal["json", "csv", "xlsx"]
 EXPORT_VERSION = 1
 
 
@@ -150,10 +152,14 @@ async def _json_export(db: AsyncSession, user: User, entries: list[MoodEntry]) -
     return json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
 
 
+CSV_COLUMNS = ["logged_at", "score", "stress_level", "sleep_hours", "tags", "note"]
+XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
 def _csv_export(user: User, entries: list[MoodEntry]) -> bytes:
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(["logged_at", "score", "stress_level", "sleep_hours", "tags", "note"])
+    writer.writerow(CSV_COLUMNS)
     for entry in entries:
         writer.writerow([
             _iso(entry.logged_at),
@@ -167,8 +173,36 @@ def _csv_export(user: User, entries: list[MoodEntry]) -> bytes:
     return ("﻿" + out.getvalue()).encode("utf-8")
 
 
+def _xlsx_export(user: User, entries: list[MoodEntry]) -> bytes:
+    """The CSV columns as a real spreadsheet: no encoding guesswork, so Cyrillic survives in Google Sheets
+    on Android, which reads CSV files as Latin-1. Times are in UTC (Excel has no time zones)."""
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "MoodFlow"
+    sheet.append(["logged_at_utc", *CSV_COLUMNS[1:]])
+    for cell in sheet[1]:
+        cell.font = Font(bold=True)
+    for entry in entries:
+        sheet.append([
+            entry.logged_at.astimezone(UTC).replace(tzinfo=None),
+            entry.score,
+            entry.stress_level,
+            entry.sleep_hours,
+            "; ".join(_tag_names(entry)),
+            _note(entry, user) or None,
+        ])
+    for row in sheet.iter_rows(min_row=2, max_col=1):
+        row[0].number_format = "yyyy-mm-dd hh:mm"
+    for column, width in zip("ABCDEF", (18, 8, 13, 12, 30, 60), strict=True):
+        sheet.column_dimensions[column].width = width
+    sheet.freeze_panes = "A2"
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()
+
+
 async def export_data(db: AsyncSession, user: User, fmt: ExportFormat) -> tuple[str, str, bytes]:
-    """(file name, media type, content). JSON holds everything; CSV only the mood entries."""
+    """(file name, media type, content). JSON holds everything; CSV and XLSX only the mood entries."""
     entries = await _entries(db, user)
     if not entries:
         raise AppError(
@@ -180,6 +214,8 @@ async def export_data(db: AsyncSession, user: User, fmt: ExportFormat) -> tuple[
     logger.info("User %s exported their data as %s", user.id, fmt)
     if fmt == "csv":
         return f"moodflow-{day}.csv", "text/csv; charset=utf-8", _csv_export(user, entries)
+    if fmt == "xlsx":
+        return f"moodflow-{day}.xlsx", XLSX_MEDIA_TYPE, _xlsx_export(user, entries)
     return f"moodflow-{day}.json", "application/json", await _json_export(db, user, entries)
 
 

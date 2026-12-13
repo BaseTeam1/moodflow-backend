@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 (2026-12-13)
+
+- Export as XLSX (`GET /auth/me/export?format=xlsx`): Google Sheets on Android reads the CSV export as Latin-1,
+  so Cyrillic came out garbled. CSV with a BOM stays for Excel. New dependency: openpyxl.
+
 ## 1.0.0 — MVP (2026-12-13)
 
 First complete version of the MoodFlow API, deployed to the staging VM

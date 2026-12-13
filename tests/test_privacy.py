@@ -1,8 +1,10 @@
 """Export (US-16), clearing the history (US-17) and deleting the account. Stage 8."""
+import io
 import json
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from openpyxl import load_workbook
 
 from tests.conftest import API, auth_headers, login
 from tests.test_moods import run_sql
@@ -83,6 +85,27 @@ async def test_export_csv(client, headers):
     lines = text.lstrip("﻿").splitlines()
     assert lines[0] == "logged_at,score,stress_level,sleep_hours,tags,note"
     assert lines[1].endswith(',5,,,,"Сказали ""молодець"", день, супер"')
+
+
+async def test_export_xlsx(client, headers):
+    await add_entry(client, headers, score=4, note="Гарний день")
+
+    resp = await client.get(f"{ME}/export", params={"format": "xlsx"}, headers=headers)
+
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("application/vnd.openxmlformats")
+    assert resp.headers["content-disposition"].endswith('.xlsx"')
+    sheet = load_workbook(io.BytesIO(resp.content)).active
+    rows = list(sheet.iter_rows(values_only=True))
+    assert rows[0] == ("logged_at_utc", "score", "stress_level", "sleep_hours", "tags", "note")
+    logged_at, score, stress, sleep, tags, note = rows[1]
+    assert isinstance(logged_at, datetime)
+    assert (score, stress, sleep, tags, note) == (4, None, None, None, "Гарний день")
+
+
+async def test_export_xlsx_with_no_entries(client, headers):
+    resp = await client.get(f"{ME}/export", params={"format": "xlsx"}, headers=headers)
+    assert resp.status_code == 422
 
 
 async def test_export_only_own_data(client, headers):

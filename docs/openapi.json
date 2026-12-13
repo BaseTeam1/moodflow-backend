@@ -1691,7 +1691,7 @@
   },
   "info": {
     "title": "MoodFlow API",
-    "version": "1.0.0"
+    "version": "1.0.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4879,7 +4879,8 @@
               "default": "json",
               "enum": [
                 "json",
-                "csv"
+                "csv",
+                "xlsx"
               ],
               "title": "Format",
               "type": "string"
@@ -4890,6 +4891,7 @@
           "200": {
             "content": {
               "application/json": {},
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {},
               "text/csv": {}
             },
             "description": "Successful Response"
@@ -4980,7 +4982,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Download my data: JSON with everything or CSV with the mood entries (422 nothing_to_export)",
+        "summary": "Download my data: JSON with everything, CSV or XLSX with the mood entries (422 nothing_to_export)",
         "tags": [
           "Account"
         ]
